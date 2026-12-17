@@ -1,0 +1,6 @@
+packages:
+  - server
+  - admin
+  - mobile
+allowBuilds:
+  esbuild: true

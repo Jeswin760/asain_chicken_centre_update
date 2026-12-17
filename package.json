@@ -1,0 +1,17 @@
+{
+  "name": "asian-chicken-centre",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@11.19.0",
+  "workspaces": ["server", "admin", "mobile"],
+  "scripts": {
+    "dev:api": "pnpm --filter asian-chicken-centre-api dev",
+    "dev:admin": "pnpm --filter asian-chicken-centre-admin dev",
+    "dev:mobile": "pnpm --filter asian-chicken-centre-mobile start",
+    "build:admin": "pnpm --filter asian-chicken-centre-admin build",
+    "start:api": "pnpm --filter asian-chicken-centre-api start"
+  },
+  "devDependencies": {
+    "metro-runtime": "0.83.3"
+  }
+}
