@@ -81,9 +81,6 @@ importers:
       expo-status-bar:
         specifier: ~58.0.6
         version: 58.0.6(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
-      expo-video:
-        specifier: ~58.0.14
-        version: 58.0.14(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       mongoose:
         specifier: 9.13.6
         version: 9.13.6
@@ -2055,13 +2052,6 @@ packages:
     resolution: {integrity: sha512-OF+3BtMXtUsXWDfpHVNus9yHpx7WjMwjxDfeeN9LQBYSq/UtYmNNHBSfzChYTuqljWFSOAHRfsDykV9EB73Wlg==}
     peerDependencies:
       expo: '*'
-
-  expo-video@58.0.14:
-    resolution: {integrity: sha512-PYB85kvyvTN8E40TUOgHTI+nucp9O2aFYf4IULZUE71l0iW+YmXIAcp+ZwsLuMSYtdt5QRPqdpdvbyXWeEZLPw==}
-    peerDependencies:
-      expo: '*'
-      react: '*'
-      react-native: '*'
 
   expo@58.1.4:
     resolution: {integrity: sha512-I0Ou4jhkz/8w/wrhFnJgyHLSjiAXOrkGnE8d37FuOKLl2BgZXjLYBOxD3h2XEwGvFgaasUeJXdKGS3vjyuMACQ==}
@@ -5831,12 +5821,6 @@ snapshots:
   expo-updates-interface@58.0.1(expo@58.1.4):
     dependencies:
       expo: 58.1.4(@babel/core@7.29.20(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
-
-  expo-video@58.0.14(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
-    dependencies:
-      expo: 58.1.4(@babel/core@7.29.20(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
-      react: 19.3.0
-      react-native: 0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
 
   expo@58.1.4(@babel/core@7.29.20(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.20(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1):
     dependencies:
