@@ -578,6 +578,40 @@ tbody tr:last-child td {
   background: #fff0ed;
   color: #b85e4b;
 }
+.stock-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stock-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.7);
+}
+.stock-status.low {
+  color: #b64e45;
+  border-color: #f3c7bf;
+  background: linear-gradient(135deg, #fff1ed, #ffe3dd);
+}
+.stock-status.available {
+  color: #4f8255;
+  border-color: #cfe3d1;
+  background: linear-gradient(135deg, #edf7ed, #e2f1e4);
+}
+.stock-status.high {
+  color: #326f47;
+  border-color: #b9d8c0;
+  background: linear-gradient(135deg, #e3f3e7, #d1ead6);
+}
 .table-empty {
   text-align: center;
   padding: 30px;
