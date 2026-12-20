@@ -17,6 +17,7 @@ app.use(helmet());
 app.use(cors({
   origin: (origin, cb) => {
     const allowed = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(x => x.trim());
+    if (process.env.VERCEL_URL) allowed.push(`https://${process.env.VERCEL_URL}`);
     if (!origin || allowed.includes(origin)) return cb(null, true);
     cb(new Error('Origin not allowed'));
   },

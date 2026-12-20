@@ -22,6 +22,7 @@ The checkout creates a Razorpay order through the API, opens Razorpay in the mob
 - Customer order status updates can be sent through Expo Push. Set the EAS project ID in the mobile environment and build native push credentials before enabling it for customers.
 - Store uploaded product/customer images in object storage in production; the local disk upload adapter is for development only. Enforce TLS, rotate secrets, and configure monitoring and backups.
 - Build the admin static bundle with `pnpm run build:admin`; serve `admin/dist` through a CDN or static host. Deploy the API using `server/Dockerfile` and provide environment variables. `docker-compose.yml` is suitable for a single-node demonstration, not a highly available production topology.
+- For the Vercel Services deployment, keep the admin and API on the same origin so the dashboard can use `/api` and `/uploads` without cross-origin requests. Remove any old `VITE_API_URL` setting from Vercel. Preview deployments are allowed through Vercel's `VERCEL_URL`; set `CLIENT_URL` to each production custom domain and configure database and payment secrets in Vercel's environment settings.
 - The mobile app uses Expo EAS-compatible configuration. Set app identifiers, signing credentials, API URL, and platform map keys before publishing. Native maps, secure storage, and Razorpay require an Expo development/EAS build; Expo Go does not include those native modules.
 
 ## API overview

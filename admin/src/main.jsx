@@ -6,7 +6,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import api from './api';
 import './style.css';
 import './map.css';
-const uploadOrigin = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/api\/?$/, '');
+const uploadOrigin = window.location.origin;
 const imageUrl = url => url ? /^https?:\/\//i.test(url) ? url : `${uploadOrigin}${url.startsWith('/') ? '' : '/'}${url}` : '';
 const productUnit = product => product?.category === 'Eggs' ? 'egg' : product?.unit;
 const stockUnit = product => product?.category === 'Eggs' ? ' eggs' : ` ${product?.unit || ''}`;
