@@ -1,0 +1,35 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}
+
+  ..: {}
+
+  ../../califnco-round1-starter/califnco/admin: {}
+
+  ../../califnco-round1-starter/califnco/mobile: {}
+
+  ../../employee-management-system: {}
+
+  ../../employee-management-system/backend: {}
+
+  ../../employee-management-system/frontend: {}
+
+  ../admin: {}
+
+  ../mobile: {}
+
+  ../mobile/asian-chicken-centere: {}
+
+  ../outputs/asian-chicken-centre/asian-chicken-centre: {}
+
+  ../outputs/asian-chicken-centre/asian-chicken-centre/admin: {}
+
+  ../outputs/asian-chicken-centre/asian-chicken-centre/mobile: {}
+
+  ../outputs/asian-chicken-centre/asian-chicken-centre/server: {}
