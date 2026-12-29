@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { Activity, ArrowDown, ArrowRight, ArrowUp, Boxes, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Drumstick, ClipboardList, Clock3, Download, Ellipsis, Filter, LayoutDashboard, LogOut, MapPin, Menu, MoreHorizontal, Package, Plus, Search, Settings, ShieldCheck, ShoppingBag, SlidersHorizontal, Truck, Users, X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import api from './api';
+import api, { apiBaseUrl } from './api';
 import './style.css';
 import './map.css';
-const uploadOrigin = window.location.origin;
+const uploadOrigin = (apiBaseUrl.startsWith('/') ? window.location.origin : apiBaseUrl).replace(/\/api\/?$/, '');
 const imageUrl = url => url ? /^https?:\/\//i.test(url) ? url : `${uploadOrigin}${url.startsWith('/') ? '' : '/'}${url}` : '';
 const productUnit = product => product?.category === 'Eggs' ? 'egg' : product?.unit;
 const stockUnit = product => product?.category === 'Eggs' ? ' eggs' : ` ${product?.unit || ''}`;
@@ -273,12 +273,12 @@ function Products() {
   return <><Heading eyebrow="CATALOGUE" title="Products" desc="Manage the fresh cuts and favourites your customers love." action={<button className="btn primary" onClick={() => {
       setEdit(null);
       setModal(true);
-    }}><Plus size={17} /> Add product</button>} />{err && <div className="error">{err}</div>}<div className="filterbar"><div className="search-box"><Search size={16} /><input placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)} /></div><span className="result-count">{products.length} products</span></div><div className="product-grid">{products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())).map(p => <div className="product-card" key={p._id}><div className="product-visual">{p.image ? <img src={imageUrl(p.image)} alt="" /> : <Drumstick size={36} />}<span className={p.active ? 'active-label' : 'inactive-label'}>{p.active ? 'Active' : 'Hidden'}</span><button className="product-menu" onClick={() => {
+    }}><Plus size={17} /> Add product</button>} />{err && <div className="error">{err}</div>}<div className="filterbar"><div className="search-box"><Search size={16} /><input placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)} /></div><span className="result-count">{products.length} products</span></div><div className="product-grid">{products.filter(p => p.name.toLowerCase().includes(search.toLowerCase())).map(p => <div className="product-card" key={p._id}><div className="product-visual">{p.image ? <img src={p.image} alt="" /> : <Drumstick size={36} />}<span className={p.active ? 'active-label' : 'inactive-label'}>{p.active ? 'Active' : 'Hidden'}</span><button className="product-menu" onClick={() => {
             setEdit(p);
             setModal(true);
           }}><Ellipsis /></button></div><div className="product-info"><span className="category">{p.category === 'Marinated' ? 'Masala Packet' : p.category}</span><h3>{p.name}</h3><p>{p.description || 'Freshly prepared in-store every day.'}</p><div className="product-bottom"><b>₹{p.price}<small> / {productUnit(p)}</small></b><span className={p.stock <= p.lowStockAt ? 'low-stock' : 'in-stock'}>{p.stock}{stockUnit(p)} in stock</span></div></div></div>)}</div>{modal && <div className="modal-back" onClick={() => setModal(false)}><div className="modal" onClick={e => e.stopPropagation()}><button className="modal-close" onClick={() => setModal(false)}><X /></button><div className="eyebrow">CATALOGUE</div><h2>{edit ? 'Edit product' : 'Add a product'}</h2><form onSubmit={save}><label>Product name<input name="name" defaultValue={edit?.name} required /></label><label>Description<input name="description" defaultValue={edit?.description} /></label><div className="form-row"><label>Price (₹)<input type="number" min="0" step="0.01" name="price" defaultValue={edit?.price} required /></label><label>Unit<select name="unit" defaultValue={edit?.category === 'Eggs' ? 'egg' : edit?.unit || 'kg'}>{['kg', 'piece', 'pack', 'dozen', 'egg'].map(x => <option key={x}>{x}</option>)}</select></label></div><div className="form-row"><label>Stock<input type="number" min="0" name="stock" defaultValue={edit?.stock || 0} /></label><label>Category<select name="category" defaultValue={edit?.category === 'Marinated' ? 'Masala Packet' : edit?.category || 'Fresh Chicken'} onChange={e => {
                 if (e.target.value === 'Eggs') e.target.form.elements.unit.value = 'egg';else if (['egg', '10 eggs'].includes(e.target.form.elements.unit.value)) e.target.form.elements.unit.value = 'kg';
-              }}>{['Fresh Chicken', 'Cuts & Curry', 'Masala Packet', 'Offal', 'Eggs'].map(x => <option key={x}>{x}</option>)}</select></label></div><label>Image file<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={uploadImage} /></label><label>Image URL<input name="image" defaultValue={edit?.image} placeholder="Upload or paste an image URL" /></label><div className="modal-actions">{edit && <button type="button" className="btn outline" onClick={toggleProductVisibility}>{edit.active ? 'Remove from catalogue' : 'Restore to catalogue'}</button>}<button type="button" className="btn outline" onClick={() => setModal(false)}>Cancel</button><button className="btn primary">{edit ? 'Save changes' : 'Add product'}</button></div></form></div></div>}</>;
+              }}>{['Fresh Chicken', 'Cuts & Curry', 'Masala Packet', 'Offal', 'Boneless', 'Eggs'].map(x => <option key={x}>{x}</option>)}</select></label></div><label>Image file<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={uploadImage} /></label><label>Image URL<input name="image" defaultValue={edit?.image} placeholder="Upload or paste an image URL" /></label><div className="modal-actions">{edit && <button type="button" className="btn outline" onClick={toggleProductVisibility}>{edit.active ? 'Remove from catalogue' : 'Restore to catalogue'}</button>}<button type="button" className="btn outline" onClick={() => setModal(false)}>Cancel</button><button className="btn primary">{edit ? 'Save changes' : 'Add product'}</button></div></form></div></div>}</>;
 }
 function InventoryPage() {
   const [products, setProducts] = useState([]),
@@ -336,4 +336,3 @@ function App() {
         </Provider>;
 }
 createRoot(document.getElementById('root')).render(<App />);
-

@@ -5,9 +5,20 @@ const {
   Inventory,
   User
 } = require('../models');
+const {
+  DELIVERY_RADIUS_KM,
+  getDistanceFromStoreKm
+} = require('../../../shared/deliveryCoverage');
 exports.create = async (req, res, next) => {
   if (!/^\d{10}$/.test(req.body.address?.phone || '')) return res.status(400).json({
     message: 'Enter a valid 10-digit phone number'
+  });
+  const distanceFromStore = getDistanceFromStoreKm(req.body.address?.location);
+  if (distanceFromStore === null) return res.status(400).json({
+    message: 'Use your current location to confirm delivery availability.'
+  });
+  if (distanceFromStore > DELIVERY_RADIUS_KM) return res.status(400).json({
+    message: `Delivery is available only within ${DELIVERY_RADIUS_KM} km of our store. Your location is about ${distanceFromStore.toFixed(1)} km away.`
   });
   const session = await mongoose.startSession();
   try {

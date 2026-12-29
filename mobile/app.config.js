@@ -19,18 +19,19 @@ export default ({
   android: {
     package: "in.asianchickencentre.app",
     permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+    usesCleartextTraffic: true,
     config: {
       googleMaps: {
         apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY
       }
     }
   },
-  plugins: ["expo-secure-store", ["expo-location", {
+  plugins: ["expo-secure-store", "expo-video", ["expo-location", {
     locationWhenInUsePermission: "Allow Asian Chicken Centre to use your location to deliver your order."
   }], "expo-notifications"],
   extra: {
     eas: {
-      projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID || "replace-with-eas-project-id"
+      projectId: "8e5786d3-8993-4d34-a5bb-f28491052b57" || "replace-with-eas-project-id"
     }
   }
 });

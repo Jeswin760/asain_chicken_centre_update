@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: asian-chicken-centre-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      - key: PAYMENT_PROVIDER
+        value: mock
+      - key: ALLOW_ADMIN_REGISTRATION
+        value: "false"

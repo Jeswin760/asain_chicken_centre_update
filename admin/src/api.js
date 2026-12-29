@@ -1,6 +1,7 @@
 import axios from 'axios';
+export const apiBaseUrl = import.meta.env.VITE_API_URL || '/api';
 const api = axios.create({
-  baseURL: '/api'
+  baseURL: apiBaseUrl
 });
 api.interceptors.request.use(c => {
   const t = localStorage.getItem('acc-token');

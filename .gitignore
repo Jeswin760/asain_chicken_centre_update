@@ -1,8 +1,21 @@
-﻿node_modules/
+# Environment and credentials
 .env
-.env.local
+.env.*
+!.env.example
+*.jks
+*.keystore
+google-services.json
+credentials.json
+token.json
+
+# Dependencies and generated files
+node_modules/
 dist/
 build/
 .expo/
-.DS_Store
+__pycache__/
 *.log
+
+# Backup files
+*.npm-backup
+outputs/

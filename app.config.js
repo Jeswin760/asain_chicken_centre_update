@@ -1,6 +1,11 @@
 export default {
   expo: {
-    // Keep your existing app configuration here
+    name: "Asian Chicken Centre",
+    slug: "asian-chicken-centre",
+
+    android: {
+      package: "in.asianchickencentre.app",
+    },
 
     plugins: [
       "expo-secure-store",

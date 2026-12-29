@@ -3,12 +3,14 @@ import { ActivityIndicator, Alert, Animated, Easing, FlatList, Image, KeyboardAv
 import { NavigationContainer, useFocusEffect } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
 import axios from 'axios';
 import RazorpayCheckout from './components/PaymentCheckout';
 import MapView, { Marker } from './components/MapView';
+import deliveryCoverage from '../shared/deliveryCoverage';
 
 // -----------------------------------------------------------------------------
 // Theme and API client
@@ -34,6 +36,11 @@ const Storage = Platform.OS === 'web' ? {
   setItemAsync: async (key, value) => window.localStorage.setItem(key, value),
   deleteItemAsync: async key => window.localStorage.removeItem(key)
 } : SecureStore;
+const CartStorage = Platform.OS === 'web' ? {
+  getItem: key => Storage.getItemAsync(key),
+  setItem: (key, value) => Storage.setItemAsync(key, value),
+  removeItem: key => Storage.deleteItemAsync(key)
+} : AsyncStorage;
 const imageUrl = url => {
   if (!url) return null;
   const resolved = url.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i, API_ORIGIN);
@@ -77,7 +84,14 @@ function Providers({
       } catch {
         await Storage.deleteItemAsync('acc-token');
       }
-      const saved = await Storage.getItemAsync('acc-cart');
+      let saved = await CartStorage.getItem('acc-cart');
+      if (!saved && Platform.OS !== 'web') {
+        saved = await SecureStore.getItemAsync('acc-cart');
+        if (saved) {
+          await CartStorage.setItem('acc-cart', saved);
+          await SecureStore.deleteItemAsync('acc-cart');
+        }
+      }
       if (saved) setItems(JSON.parse(saved).map(item => isEggProduct(item) && item.quantity < 10 ? {
         ...item,
         quantity: 10
@@ -91,17 +105,20 @@ function Providers({
     setUser(r.data.user);
   };
   const signUp = async d => {
-    const r = await API.post('/auth/register', d);
+    const r = await API.post('/auth/register/verify', d);
     await Storage.setItemAsync('acc-token', r.data.token);
     setUser(r.data.user);
   };
+  const signUpStart = d => API.post('/auth/register/start', d);
   const signOut = async () => {
     await Storage.deleteItemAsync('acc-token');
     setUser(null);
   };
   const persist = next => {
     setItems(next);
-    Storage.setItemAsync('acc-cart', JSON.stringify(next));
+    CartStorage.setItem('acc-cart', JSON.stringify(next)).catch(error => {
+      console.warn('Could not save basket locally', error.message);
+    });
   };
   const add = (p, qty = 1) => {
     const found = items.find(x => x._id === p._id);
@@ -125,6 +142,7 @@ function Providers({
     user,
     signIn,
     signUp,
+    signUpStart,
     signOut,
     ready,
     setUser
@@ -199,6 +217,7 @@ function useLoad(path, pollInterval = 0) {
 function Home({
   navigation
 }) {
+  const insets = useSafeAreaInsets();
   const {
       data,
       error,
@@ -212,6 +231,7 @@ function Home({
     cats = ['All', ...new Set(products.map(p => p.category))],
     shown = category === 'All' ? products : products.filter(p => p.category === category);
   return <ScrollView style={s.screen} contentContainerStyle={{
+    paddingTop: insets.top,
     paddingBottom: 24
   }}><View style={s.hero}><View style={s.heroTop}><View><Text style={s.heroOver}>FRESH FROM OUR STORE</Text><Text style={s.heroTitle}>Good food,{'\n'}starts here.</Text><Text style={s.heroSub}>Fresh cuts. Fair prices. Right to your door.</Text></View><View style={s.heroMark}><Text style={{
             fontSize: 25
@@ -245,15 +265,59 @@ function CartScreen({
     change,
     total
   } = useCart();
-  const fee = total >= 499 || !total ? 0 : 40;
+  const freeDeliveryThreshold = 499;
+  const fee = total >= freeDeliveryThreshold || !total ? 0 : 40;
+  const amountToFreeDelivery = Math.max(0, freeDeliveryThreshold - total);
+  const deliveryProgress = Math.min(total / freeDeliveryThreshold * 100, 100);
   return <ScrollView style={s.screen} contentContainerStyle={{
     padding: 18,
     paddingBottom: 30
-  }}><Text style={s.screenTitle}>Your basket</Text><Text style={s.muted}>{items.length ? `${items.length} fresh pick${items.length === 1 ? '' : 's'} for you` : 'A little space for something delicious.'}</Text>{items.length ? items.map(p => <View style={s.cartItem} key={p._id}><View style={s.cartPic}><Text style={{
-          fontSize: 24
-        }}>🍗</Text></View><View style={{
-        flex: 1
-      }}><Text style={s.productName}>{p.name}</Text><Text style={s.muted}>{p.category === 'Eggs' ? `₹${p.price}` : `₹${p.price} / ${p.unit}`}</Text><View style={s.qty}><Text onPress={() => change(p._id, p.quantity - 1)} style={s.qtyButton}>−</Text><Text style={s.qtyText}>{p.quantity}</Text><Text onPress={() => change(p._id, p.quantity + 1)} style={s.qtyButton}>+</Text></View></View><Text style={s.price}>₹{(p.price * p.quantity).toFixed(0)}</Text></View>) : <Empty title="Your basket is empty" text="Browse today's fresh picks and add your favourites." />}{items.length > 0 && <><View style={s.summary}><Text style={s.summaryTitle}>Order summary</Text><Row label="Subtotal" value={`₹${total.toFixed(0)}`} /><Row label="Delivery" value={fee ? `₹${fee}` : 'FREE'} /><View style={s.totalRow}><Text style={s.totalLabel}>Total</Text><Text style={s.totalValue}>₹{(total + fee).toFixed(0)}</Text></View></View><Button title="Continue to checkout  →" onPress={() => navigation.navigate('Checkout')} /></>}</ScrollView>;
+  }}>
+    <Text style={s.screenTitle}>Your basket</Text>
+    <Text style={s.muted}>{items.length ? `${items.length} fresh pick${items.length === 1 ? '' : 's'} for you` : 'A little space for something delicious.'}</Text>
+    {items.length ? items.map(p => <View style={s.cartItem} key={p._id}>
+      <View style={s.cartPic}><Text style={{ fontSize: 24 }}>🍗</Text></View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.productName}>{p.name}</Text>
+        <Text style={s.muted}>{p.category === 'Eggs' ? `₹${p.price}` : `₹${p.price} / ${p.unit}`}</Text>
+        <View style={s.qty}>
+          <Text onPress={() => change(p._id, p.quantity - 1)} style={s.qtyButton}>−</Text>
+          <Text style={s.qtyText}>{p.quantity}</Text>
+          <Text onPress={() => change(p._id, p.quantity + 1)} style={s.qtyButton}>+</Text>
+        </View>
+      </View>
+      <Text style={s.price}>₹{(p.price * p.quantity).toFixed(0)}</Text>
+    </View>) : <Empty title="Your basket is empty" text="Browse today's fresh picks and add your favourites." />}
+    {items.length > 0 && <>
+      <View style={s.summary}>
+        <Text style={s.summaryTitle}>Order summary</Text>
+        <View style={s.deliveryOffer}>
+          <Text style={s.deliveryOfferText}>
+            {amountToFreeDelivery > 0 ? `Add ₹${Math.ceil(amountToFreeDelivery)} more for free delivery` : 'Free delivery unlocked!'}
+          </Text>
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Free delivery progress"
+            accessibilityValue={{
+              min: 0,
+              max: freeDeliveryThreshold,
+              now: Math.min(total, freeDeliveryThreshold)
+            }}
+            style={s.deliveryProgressTrack}
+          >
+            <View style={[s.deliveryProgressFill, { width: `${deliveryProgress}%` }]} />
+          </View>
+        </View>
+        <Row label="Subtotal" value={`₹${total.toFixed(0)}`} />
+        <Row label="Delivery" value={fee ? `₹${fee}` : 'FREE'} />
+        <View style={s.totalRow}>
+          <Text style={s.totalLabel}>Total</Text>
+          <Text style={s.totalValue}>₹{(total + fee).toFixed(0)}</Text>
+        </View>
+      </View>
+      <Button title="Continue to checkout  →" onPress={() => navigation.navigate('Checkout')} />
+    </>}
+  </ScrollView>;
 }
 function Row({
   label,
@@ -278,6 +342,14 @@ function Checkout({
     [busy, setBusy] = useState(false),
     [coords, setCoords] = useState(null),
     fee = total >= 499 ? 0 : 40;
+  const pinnedAddress = useRef(null);
+  const deliveryDistanceKm = coords ? deliveryCoverage.getDistanceFromStoreKm(coords) : null;
+  const deliveryAllowed = deliveryDistanceKm !== null && deliveryDistanceKm <= deliveryCoverage.DELIVERY_RADIUS_KM;
+
+  useEffect(() => {
+    if (coords && pinnedAddress.current !== address) setCoords(null);
+  }, [address, coords]);
+
   const locate = async () => {
     try {
       const {
@@ -287,13 +359,18 @@ function Checkout({
       const pos = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced
       });
+      pinnedAddress.current = address;
       setCoords({
         lat: pos.coords.latitude,
         lng: pos.coords.longitude
       });
       const r = await Location.reverseGeocodeAsync(pos.coords);
       const a = r[0];
-      if (a) setAddress([a.name, a.street, a.district, a.city, a.postalCode].filter(Boolean).join(', '));
+      if (a) {
+        const resolvedAddress = [a.name, a.street, a.district, a.city, a.postalCode].filter(Boolean).join(', ');
+        pinnedAddress.current = resolvedAddress;
+        setAddress(resolvedAddress);
+      }
     } catch {
       Alert.alert('Location unavailable', 'Please enter your address manually.');
     }
@@ -301,6 +378,7 @@ function Checkout({
   const submit = async () => {
     if (!address.trim() || !phone.trim()) return Alert.alert('Delivery details needed', 'Please enter your phone number and complete address.');
     if (!isValidPhone(phone)) return Alert.alert('Invalid phone number', 'Enter a valid 10-digit phone number.');
+    if (!deliveryAllowed) return;
     setBusy(true);
     let pendingOrderId;
     try {
@@ -369,7 +447,7 @@ function Checkout({
   return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={{
       padding: 18,
       paddingBottom: 32
-    }}><Text style={s.screenTitle}>Almost there</Text><Text style={s.muted}>Where should we bring your fresh order?</Text><View style={s.formCard}><Field label="PHONE NUMBER" keyboardType="phone-pad" maxLength={10} value={phone} onChangeText={value => setPhone(sanitizePhone(value))} placeholder="10-digit contact number" /><Field label="DELIVERY ADDRESS" value={address} onChangeText={setAddress} placeholder="House no., street, area" multiline /><Text style={s.locate} onPress={locate}>◎  Use my current location</Text>{coords && <><View style={{
+    }}><Text style={s.screenTitle}>Almost there</Text><Text style={s.muted}>Where should we bring your fresh order?</Text><View style={s.formCard}><Field label="PHONE NUMBER" keyboardType="phone-pad" maxLength={10} value={phone} onChangeText={value => setPhone(sanitizePhone(value))} placeholder="10-digit contact number" /><Field label="DELIVERY ADDRESS" value={address} onChangeText={setAddress} placeholder="House no., street, area" multiline /><Text style={[s.deliveryNotice, deliveryDistanceKm !== null && (deliveryAllowed ? s.deliveryNoticeOk : s.deliveryNoticeError)]}>{deliveryDistanceKm === null ? 'Use your current location to check delivery availability.' : deliveryAllowed ? `Delivery available · ${deliveryDistanceKm.toFixed(1)} km from store` : `Outside delivery area · We deliver within ${deliveryCoverage.DELIVERY_RADIUS_KM} km`}</Text><Text style={s.locate} onPress={locate}>◎  Use my current location</Text>{coords && <><View style={{
             height: 130,
             borderRadius: 10,
             overflow: 'hidden',
@@ -392,7 +470,7 @@ function Checkout({
           flex: 1
         }}><Text style={s.methodTitle}>Pay online</Text><Text style={s.muted}>UPI, cards and more with Razorpay</Text></View><Text style={{
           fontSize: 18
-        }}>🔒</Text></Pressable><View style={s.summary}><Row label="Items" value={`₹${total.toFixed(0)}`} /><Row label="Delivery" value={fee ? `₹${fee}` : 'FREE'} /><View style={s.totalRow}><Text style={s.totalLabel}>To pay</Text><Text style={s.totalValue}>₹{(total + fee).toFixed(0)}</Text></View></View><Button title={busy ? 'Placing your order…' : `Place order · ₹${(total + fee).toFixed(0)}`} disabled={busy || !items.length} onPress={submit} /></ScrollView></KeyboardAvoidingView>;
+        }}>🔒</Text></Pressable><View style={s.summary}><Row label="Items" value={`₹${total.toFixed(0)}`} /><Row label="Delivery" value={fee ? `₹${fee}` : 'FREE'} /><View style={s.totalRow}><Text style={s.totalLabel}>To pay</Text><Text style={s.totalValue}>₹{(total + fee).toFixed(0)}</Text></View></View><Button title={busy ? 'Placing your order…' : `Place order · ₹${(total + fee).toFixed(0)}`} disabled={busy || !items.length || !deliveryAllowed} onPress={submit} /></ScrollView></KeyboardAvoidingView>;
 }
 function Orders({
   navigation
@@ -479,6 +557,7 @@ function TabShell({
   const {
     count
   } = useCart();
+  const insets = useSafeAreaInsets();
   return <Tabs.Navigator screenOptions={({
     route
   }) => ({
@@ -486,9 +565,9 @@ function TabShell({
     tabBarActiveTintColor: C.green,
     tabBarInactiveTintColor: '#9ba295',
     tabBarStyle: {
-      height: 62,
+      height: 62 + insets.bottom,
       paddingTop: 7,
-      paddingBottom: 8,
+      paddingBottom: 8 + insets.bottom,
       borderTopColor: C.line,
       backgroundColor: '#fff'
     },
@@ -533,12 +612,15 @@ function Login({
 }) {
   const {
       signIn,
-      signUp
+      signUp,
+      signUpStart
     } = useAuth(),
     [mode, setMode] = useState('login'),
     [name, setName] = useState(''),
     [phone, setPhone] = useState(''),
     [password, setPassword] = useState(''),
+    [otpCode, setOtpCode] = useState(''),
+    [otpSent, setOtpSent] = useState(false),
     [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!isValidPhone(phone)) {
@@ -547,15 +629,19 @@ function Login({
     }
     setBusy(true);
     try {
-      if (mode === 'login') await signIn({
-        phone,
-        password
-      });else await signUp({
-        name,
-        phone,
-        password
-      });
-      navigation.goBack();
+      if (mode === 'login') {
+        await signIn({
+          phone,
+          password
+        });
+        navigation.goBack();
+      } else if (!otpSent) {
+        await signUpStart({ name: name.trim(), phone, password });
+        setOtpSent(true);
+      } else {
+        await signUp({ name: name.trim(), phone, password, code: otpCode });
+        navigation.goBack();
+      }
     } catch (e) {
       const message = e.response?.data?.message || (e.response ? `Request failed (${e.response.status}). Please try again.` : 'Cannot reach the server. Check that the API is running and the app uses the correct API URL.');
       Alert.alert('Could not continue', message);
@@ -563,16 +649,57 @@ function Login({
       setBusy(false);
     }
   };
-  return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={{
+  const resendCode = async () => {
+    setBusy(true);
+    try {
+      await signUpStart({ name: name.trim(), phone, password });
+      Alert.alert('Code sent', `A new verification code was sent to +91 ${phone}.`);
+    } catch (e) {
+      Alert.alert('Could not send code', e.response?.data?.message || 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <ScrollView contentContainerStyle={{
       padding: 22,
       paddingTop: 50
-    }}><Text style={{
+    }}>
+      <Text style={{
         fontSize: 36
-      }}>🐓</Text><Text style={s.heroOver}>ASIAN CHICKEN CENTRE</Text><Text style={[s.screenTitle, {
+      }}>🐓</Text>
+      <Text style={s.heroOver}>ASIAN CHICKEN CENTRE</Text>
+      <Text style={[s.screenTitle, {
         marginTop: 9
-      }]}>{mode === 'login' ? 'Welcome back.' : 'Let’s get to know you.'}</Text><Text style={s.muted}>{mode === 'login' ? 'Sign in to see your orders and favourites.' : 'Create an account for fresh Hosur deliveries.'}</Text><View style={{
+      }]}>{mode === 'login' ? 'Welcome back.' : 'Let’s get to know you.'}</Text>
+      <Text style={s.muted}>{mode === 'login' ? 'Sign in to see your orders and favourites.' : 'Create an account for fresh Hosur deliveries.'}</Text>
+      <View style={{
         marginTop: 28
-      }}>{mode === 'register' && <Field label="YOUR NAME" value={name} onChangeText={setName} placeholder="Name" />}<Field label="PHONE NUMBER" value={phone} onChangeText={value => setPhone(sanitizePhone(value))} keyboardType="phone-pad" maxLength={10} placeholder="10-digit phone number" /><Field label="PASSWORD" value={password} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" /></View><Button title={busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'} disabled={busy} onPress={submit} /><Text style={s.switchAuth} onPress={() => setMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? "New around here? Create an account" : "Already have an account? Sign in"}</Text><Text style={s.finePrint}>By continuing, you agree to our Terms of Service and Privacy Policy.</Text></ScrollView></KeyboardAvoidingView>;
+      }}>
+        {mode === 'register' && <Field label="YOUR NAME" value={name} editable={!otpSent} onChangeText={setName} placeholder="Name" />}
+        <Field label="PHONE NUMBER" value={phone} onChangeText={value => {
+          setPhone(sanitizePhone(value));
+        }} editable={!otpSent} keyboardType="phone-pad" maxLength={10} placeholder="10-digit phone number" />
+        {mode === 'login' && <Field label="PASSWORD" value={password} onChangeText={setPassword} secureTextEntry placeholder="Your password" />}
+        {mode === 'register' && <Field label="PASSWORD" value={password} editable={!otpSent} onChangeText={setPassword} secureTextEntry placeholder="At least 8 characters" />}
+        {mode === 'register' && otpSent && <><Text style={s.muted}>Enter the verification code sent to +91 {phone}.</Text><Field label="VERIFICATION CODE" value={otpCode} onChangeText={value => setOtpCode(value.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={10} placeholder="Enter OTP" /></>}
+      </View>
+      <Button title={busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : otpSent ? 'Verify & create account' : 'Send verification code'} disabled={busy || mode === 'register' && otpSent && !otpCode} onPress={submit} />
+      {mode === 'register' && otpSent && <Text style={s.switchAuth} onPress={resendCode}>Resend verification code</Text>}
+      {mode === 'register' && otpSent && <Text style={s.switchAuth} onPress={() => {
+        setOtpSent(false);
+        setOtpCode('');
+      }}>Change sign-up details</Text>}
+      <Text style={s.switchAuth} onPress={() => {
+        setMode(mode === 'login' ? 'register' : 'login');
+        setPassword('');
+        setName('');
+        setOtpSent(false);
+        setOtpCode('');
+      }}>{mode === 'login' ? "New around here? Create an account" : "Back to sign in"}</Text>
+      <Text style={s.finePrint}>By continuing, you agree to our Terms of Service and Privacy Policy.</Text>
+    </ScrollView>
+  </KeyboardAvoidingView>;
 }
 function DeliveryHome() {
   const {
@@ -620,15 +747,105 @@ function DeliveryHome() {
       alignItems: 'center'
     }}><Text style={s.link}>Refresh deliveries</Text></Pressable></ScrollView>;
 }
+function BrandIntro() {
+  const reveal = useRef(new Animated.Value(0)).current;
+  const subtitleReveal = useRef(new Animated.Value(0)).current;
+  const textureSweep = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const animation = Animated.parallel([
+      Animated.sequence([
+        Animated.delay(150),
+        Animated.timing(reveal, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true
+        })
+      ]),
+      Animated.sequence([
+        Animated.delay(700),
+        Animated.timing(subtitleReveal, {
+          toValue: 1,
+          duration: 500,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true
+        })
+      ]),
+      Animated.sequence([
+        Animated.delay(100),
+        Animated.timing(textureSweep, {
+          toValue: 1,
+          duration: 2100,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true
+        })
+      ])
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [reveal, subtitleReveal, textureSweep]);
+
+  const titleOffset = reveal.interpolate({
+    inputRange: [0, 1],
+    outputRange: [20, 0]
+  });
+  const subtitleOffset = subtitleReveal.interpolate({
+    inputRange: [0, 1],
+    outputRange: [8, 0]
+  });
+  const sweepOffset = textureSweep.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-320, 320]
+  });
+  const textureRows = Array.from({ length: 9 }, (_, index) => index);
+
+  return <View style={s.brandIntro}>
+    <View style={s.brandTextureCard}>
+      {textureRows.map(index => <View key={index} style={[s.brandTextureLine, {
+        top: 24 + index * 30,
+        left: index % 2 ? 18 : 34,
+        right: index % 2 ? 34 : 18
+      }]} />)}
+      <Animated.View style={[s.brandTextureSweep, {
+        transform: [{ translateX: sweepOffset }, { rotate: '18deg' }]
+      }]} />
+      <Animated.View style={[s.brandLockup, {
+        opacity: reveal,
+        transform: [{ translateY: titleOffset }, {
+          scale: reveal.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] })
+        }]
+      }]}>
+        <View style={s.brandEmblem}><Text style={s.brandEmblemText}>ACC</Text></View>
+        <Text style={s.brandTitle}>ASIAN CHICKEN{'\n'}CENTRE</Text>
+        <View style={s.brandDivider}>
+          <View style={s.brandDividerLine} />
+          <View style={s.brandDividerMark} />
+          <View style={s.brandDividerLine} />
+        </View>
+        <Animated.Text style={[s.brandSubtitle, {
+          opacity: subtitleReveal,
+          transform: [{ translateY: subtitleOffset }]
+        }]}>FRESH CHICKEN</Animated.Text>
+      </Animated.View>
+    </View>
+    <Animated.Text style={[s.brandFootnote, { opacity: subtitleReveal }]}>FRESH · LOCAL · HOSUR</Animated.Text>
+  </View>;
+}
+
 function AppNav() {
   const {
     user,
     ready
   } = useAuth();
-  const [loadingAnimationComplete, setLoadingAnimationComplete] = useState(false);
-  const finishLoadingAnimation = useCallback(() => setLoadingAnimationComplete(true), []);
+  const [introComplete, setIntroComplete] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIntroComplete(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
   const CheckoutScreen = user ? Checkout : Login;
-  if (!ready || !loadingAnimationComplete) return <View style={s.loading}><LoadingAnimation onCycleComplete={finishLoadingAnimation} /></View>;
+  if (!introComplete) return <BrandIntro />;
+  if (!ready) return <View style={s.loading}><ActivityIndicator color={C.green} size="large" /></View>;
   return <NavigationContainer><Stack.Navigator screenOptions={{
       headerStyle: {
         backgroundColor: C.cream
@@ -650,61 +867,6 @@ function AppNav() {
       position: 'absolute',
       top: -100
     }} />}</NavigationContainer>;
-}
-function LoadingAnimation({
-  onCycleComplete
-}) {
-  const chop = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let active = true;
-    let animation;
-    const playCycle = () => {
-      animation = Animated.sequence([
-        Animated.timing(chop, {
-          toValue: 1,
-          duration: 320,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true
-        }),
-        Animated.timing(chop, {
-          toValue: 0,
-          duration: 420,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true
-        }),
-        Animated.delay(180)
-      ]);
-      animation.start(({ finished }) => {
-        if (finished && active) {
-          onCycleComplete();
-          playCycle();
-        }
-      });
-    };
-    playCycle();
-    return () => {
-      active = false;
-      animation.stop();
-    };
-  }, [chop, onCycleComplete]);
-  const knifeMotion = {
-    transform: [{
-      translateY: chop.interpolate({
-        inputRange: [0, 1],
-        outputRange: [0, 22]
-      })
-    }, {
-      rotate: '-35deg'
-    }]
-  };
-  return <View style={s.loadingContent} accessibilityLabel="Preparing your order">
-    <View style={s.prepScene}>
-      <View style={s.choppingBoard}><Text style={s.chickenEmoji}>🍗</Text></View>
-      <Animated.Text style={[s.knifeEmoji, knifeMotion]}>🔪</Animated.Text>
-    </View>
-    <Text style={s.loadingTitle}>Getting things ready</Text>
-    <Text style={s.loadingCaption}>Freshness is on the way</Text>
-  </View>;
 }
 function PushRegistration() {
   const {
@@ -1030,6 +1192,29 @@ const s = StyleSheet.create({
     fontSize: 13,
     marginBottom: 9
   },
+  deliveryOffer: {
+    backgroundColor: C.pale,
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 7
+  },
+  deliveryOfferText: {
+    color: C.green,
+    fontSize: 10,
+    fontWeight: '700'
+  },
+  deliveryProgressTrack: {
+    height: 5,
+    backgroundColor: '#dce8da',
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: 8
+  },
+  deliveryProgressFill: {
+    height: '100%',
+    backgroundColor: C.green,
+    borderRadius: 3
+  },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1110,6 +1295,20 @@ const s = StyleSheet.create({
     color: C.muted,
     fontSize: 9,
     marginTop: 6
+  },
+  deliveryNotice: {
+    color: C.muted,
+    fontSize: 10,
+    lineHeight: 15,
+    marginTop: -6,
+    marginBottom: 10
+  },
+  deliveryNoticeOk: {
+    color: C.green
+  },
+  deliveryNoticeError: {
+    color: '#b43a32',
+    fontWeight: '700'
   },
   method: {
     flexDirection: 'row',
@@ -1306,50 +1505,113 @@ const s = StyleSheet.create({
     textAlign: 'center',
     fontSize: 12
   },
+  brandIntro: {
+    flex: 1,
+    backgroundColor: C.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24
+  },
+  brandTextureCard: {
+    width: '100%',
+    maxWidth: 320,
+    height: 320,
+    borderRadius: 34,
+    backgroundColor: '#315f42',
+    borderWidth: 1,
+    borderColor: '#527b5a',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1e3c2a',
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 7
+  },
+  brandTextureLine: {
+    position: 'absolute',
+    height: 1,
+    backgroundColor: '#c6d6b8',
+    opacity: 0.1
+  },
+  brandTextureSweep: {
+    position: 'absolute',
+    top: -50,
+    bottom: -50,
+    width: 48,
+    backgroundColor: '#ffffff18',
+    shadowColor: '#e8d29b',
+    shadowOpacity: 0.55,
+    shadowRadius: 16,
+    elevation: 3
+  },
+  brandLockup: {
+    alignItems: 'center',
+    paddingHorizontal: 18
+  },
+  brandEmblem: {
+    width: 62,
+    height: 62,
+    borderRadius: 22,
+    backgroundColor: '#d5a35b',
+    borderWidth: 2,
+    borderColor: '#f0d7a2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 22
+  },
+  brandEmblemText: {
+    color: '#fffaf0',
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: 1
+  },
+  brandTitle: {
+    color: '#fffdf5',
+    fontSize: 27,
+    lineHeight: 34,
+    fontWeight: '900',
+    letterSpacing: 1.6,
+    textAlign: 'center'
+  },
+  brandDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    marginTop: 18,
+    marginBottom: 15
+  },
+  brandDividerLine: {
+    width: 42,
+    height: 1,
+    backgroundColor: '#d5a35b',
+    opacity: 0.8
+  },
+  brandDividerMark: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#e6c27f'
+  },
+  brandSubtitle: {
+    color: '#f0d7a2',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 3.2
+  },
+  brandFootnote: {
+    color: C.green,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 2,
+    marginTop: 26
+  },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: C.cream
-  },
-  loadingContent: {
-    alignItems: 'center'
-  },
-  prepScene: {
-    width: 160,
-    height: 118,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginBottom: 20
-  },
-  choppingBoard: {
-    width: 128,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#e8c794',
-    borderRadius: 16,
-    borderBottomWidth: 6,
-    borderBottomColor: '#c69a62'
-  },
-  chickenEmoji: {
-    fontSize: 32
-  },
-  knifeEmoji: {
-    position: 'absolute',
-    top: 4,
-    right: 24,
-    fontSize: 34
-  },
-  loadingTitle: {
-    color: C.deep,
-    fontSize: 17,
-    fontWeight: '700'
-  },
-  loadingCaption: {
-    color: C.muted,
-    fontSize: 13,
-    marginTop: 6
   },
   switchAuth: {
     textAlign: 'center',

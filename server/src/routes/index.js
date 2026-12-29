@@ -12,6 +12,7 @@ const orders = require('../controllers/orders');
 const payments = require('../controllers/payments');
 const admin = require('../controllers/admin');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || 'uploads');
@@ -29,12 +30,33 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, ['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.mimetype))
 });
 const staff = allow('admin', 'staff');
+const otpSendLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({
+    message: 'Too many verification code requests. Please wait 15 minutes before trying again.'
+  })
+});
 router.post('/auth/register', [body('name').trim().isLength({
   min: 2,
   max: 80
 }).withMessage('Name must be between 2 and 80 characters'), body('phone').matches(/^\d{10}$/).withMessage('Enter a valid 10-digit phone number'), body('password').isLength({
   min: 8
 }).withMessage('Password must be at least 8 characters')], auth.register);
+router.post('/auth/register/start', otpSendLimit, [body('name').trim().isLength({
+  min: 2,
+  max: 80
+}).withMessage('Name must be between 2 and 80 characters'), body('phone').matches(/^\d{10}$/).withMessage('Enter a valid 10-digit phone number'), body('password').isLength({
+  min: 8
+}).withMessage('Password must be at least 8 characters')], auth.registerStart);
+router.post('/auth/register/verify', [body('name').trim().isLength({
+  min: 2,
+  max: 80
+}).withMessage('Name must be between 2 and 80 characters'), body('phone').matches(/^\d{10}$/).withMessage('Enter a valid 10-digit phone number'), body('password').isLength({
+  min: 8
+}).withMessage('Password must be at least 8 characters'), body('code').matches(/^\d{4,10}$/).withMessage('Enter the verification code')], auth.registerVerify);
 router.post('/auth/login', [body('phone').matches(/^\d{10}$/).withMessage('Enter a valid 10-digit phone number'), body('password').notEmpty()], auth.login);
 router.get('/auth/me', protect, auth.me);
 router.patch('/auth/me', protect, auth.updateMe);

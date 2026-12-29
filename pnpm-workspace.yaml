@@ -4,3 +4,14 @@ packages:
   - mobile
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@expo/cli@58.1.26'
+  - '@expo/metro-config@58.0.28'
+  - '@expo/router-server@58.0.28'
+  - babel-preset-expo@58.0.31
+  - expo-modules-core@58.2.3
+  - expo-notifications@58.1.12
+  - expo-server@58.1.2
+  - expo@58.1.4
+  - react-router-dom@7.18.8
+  - react-router@7.18.8
