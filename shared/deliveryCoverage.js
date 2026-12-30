@@ -4,6 +4,12 @@ const STORE_LOCATION = Object.freeze({
 });
 const DELIVERY_RADIUS_KM = 20;
 const EARTH_RADIUS_KM = 6371.0088;
+const DELIVERY_COVERAGE_ENABLED = !(
+  typeof process !== 'undefined' && (
+    process.env.DISABLE_DELIVERY_COVERAGE === 'true' ||
+    process.env.EXPO_PUBLIC_DISABLE_DELIVERY_COVERAGE === 'true'
+  )
+);
 
 function getDistanceFromStoreKm(location) {
   if (!location || typeof location !== 'object') return null;
@@ -29,12 +35,14 @@ function getDistanceFromStoreKm(location) {
 }
 
 function isWithinDeliveryArea(location) {
+  if (!DELIVERY_COVERAGE_ENABLED) return true;
   const distance = getDistanceFromStoreKm(location);
   return distance !== null && distance <= DELIVERY_RADIUS_KM;
 }
 
 module.exports = {
   DELIVERY_RADIUS_KM,
+  DELIVERY_COVERAGE_ENABLED,
   STORE_LOCATION,
   getDistanceFromStoreKm,
   isWithinDeliveryArea

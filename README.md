@@ -16,6 +16,8 @@ Customer sign-up verifies the phone number with Twilio Verify before creating th
 
 The checkout creates a Razorpay order through the API, opens Razorpay in the mobile app, and verifies Razorpay's signature on the API before marking the order paid. For additional payment notifications, configure a Razorpay webhook pointing to `https://<your-api-host>/api/payments/webhook`, subscribe to `payment.captured`, and set its webhook secret as `RAZORPAY_WEBHOOK_SECRET`. Use Test Mode keys and a test webhook while validating; switch to Live Mode keys only after testing and completing Razorpay's account activation.
 
+To test online payments from outside the shop radius locally, set `DISABLE_DELIVERY_COVERAGE=true` in `server/.env` and `EXPO_PUBLIC_DISABLE_DELIVERY_COVERAGE=true` in `mobile/.env`. Set both back to `false` before deploying; delivery coverage is enabled by default.
+
 ## Production checklist
 
 - Use managed MongoDB with backups and a network allowlist; set `NODE_ENV=production`, strong secrets, and the exact HTTPS admin `CLIENT_URL` allowlist (comma-separated if needed).
