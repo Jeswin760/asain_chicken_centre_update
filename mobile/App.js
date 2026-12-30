@@ -344,7 +344,8 @@ function Checkout({
     fee = total >= 499 ? 0 : 40;
   const pinnedAddress = useRef(null);
   const deliveryDistanceKm = coords ? deliveryCoverage.getDistanceFromStoreKm(coords) : null;
-  const deliveryAllowed = deliveryDistanceKm !== null && deliveryDistanceKm <= deliveryCoverage.DELIVERY_RADIUS_KM;
+  const deliveryAllowed = !deliveryCoverage.DELIVERY_COVERAGE_ENABLED ||
+    deliveryDistanceKm !== null && deliveryDistanceKm <= deliveryCoverage.DELIVERY_RADIUS_KM;
 
   useEffect(() => {
     if (coords && pinnedAddress.current !== address) setCoords(null);
@@ -379,6 +380,14 @@ function Checkout({
     if (!address.trim() || !phone.trim()) return Alert.alert('Delivery details needed', 'Please enter your phone number and complete address.');
     if (!isValidPhone(phone)) return Alert.alert('Invalid phone number', 'Enter a valid 10-digit phone number.');
     if (!deliveryAllowed) return;
+    // Razorpay is a native module and is not available in Expo Go or web builds.
+    // Check before creating/reserving an order so checkout can show a useful message.
+    if (method === 'online' && typeof RazorpayCheckout?.open !== 'function') {
+      return Alert.alert(
+        'Online payments unavailable',
+        'Razorpay is not available in this app build. Install the Android/iOS development build with Razorpay included, or choose cash on delivery.'
+      );
+    }
     setBusy(true);
     let pendingOrderId;
     try {
@@ -447,7 +456,7 @@ function Checkout({
   return <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView contentContainerStyle={{
       padding: 18,
       paddingBottom: 32
-    }}><Text style={s.screenTitle}>Almost there</Text><Text style={s.muted}>Where should we bring your fresh order?</Text><View style={s.formCard}><Field label="PHONE NUMBER" keyboardType="phone-pad" maxLength={10} value={phone} onChangeText={value => setPhone(sanitizePhone(value))} placeholder="10-digit contact number" /><Field label="DELIVERY ADDRESS" value={address} onChangeText={setAddress} placeholder="House no., street, area" multiline /><Text style={[s.deliveryNotice, deliveryDistanceKm !== null && (deliveryAllowed ? s.deliveryNoticeOk : s.deliveryNoticeError)]}>{deliveryDistanceKm === null ? 'Use your current location to check delivery availability.' : deliveryAllowed ? `Delivery available · ${deliveryDistanceKm.toFixed(1)} km from store` : `Outside delivery area · We deliver within ${deliveryCoverage.DELIVERY_RADIUS_KM} km`}</Text><Text style={s.locate} onPress={locate}>◎  Use my current location</Text>{coords && <><View style={{
+    }}><Text style={s.screenTitle}>Almost there</Text><Text style={s.muted}>Where should we bring your fresh order?</Text><View style={s.formCard}><Field label="PHONE NUMBER" keyboardType="phone-pad" maxLength={10} value={phone} onChangeText={value => setPhone(sanitizePhone(value))} placeholder="10-digit contact number" /><Field label="DELIVERY ADDRESS" value={address} onChangeText={setAddress} placeholder="House no., street, area" multiline /><Text style={[s.deliveryNotice, !deliveryCoverage.DELIVERY_COVERAGE_ENABLED ? s.deliveryNoticeOk : deliveryDistanceKm !== null && (deliveryAllowed ? s.deliveryNoticeOk : s.deliveryNoticeError)]}>{!deliveryCoverage.DELIVERY_COVERAGE_ENABLED ? 'Delivery distance check is disabled for local testing.' : deliveryDistanceKm === null ? 'Use your current location to check delivery availability.' : deliveryAllowed ? `Delivery available · ${deliveryDistanceKm.toFixed(1)} km from store` : `Outside delivery area · We deliver within ${deliveryCoverage.DELIVERY_RADIUS_KM} km`}</Text><Text style={s.locate} onPress={locate}>◎  Use my current location</Text>{coords && <><View style={{
             height: 130,
             borderRadius: 10,
             overflow: 'hidden',

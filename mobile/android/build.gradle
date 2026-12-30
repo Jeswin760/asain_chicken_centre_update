@@ -19,6 +19,12 @@ allprojects {
     mavenCentral()
     maven { url 'https://www.jitpack.io' }
   }
+
+  // Force Razorpay's transitive "LATEST" dependency to a release with a
+  // distinct namespace, avoiding the AGP 9 collision with com.razorpay:core.
+  configurations.configureEach {
+    resolutionStrategy.force 'com.razorpay:standard-core:1.7.23'
+  }
 }
 
 apply plugin: "expo-root-project"
