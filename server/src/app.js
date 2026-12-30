@@ -5,7 +5,8 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const morgan = require('morgan');
-const routes = require('./routes');
+const routeModule = require('./routes/index.js');
+const routes = routeModule.default || routeModule;
 const {
   notFound,
   errorHandler

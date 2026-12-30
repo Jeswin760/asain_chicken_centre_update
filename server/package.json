@@ -2,6 +2,7 @@
   "name": "asian-chicken-centre-api",
   "version": "1.0.0",
   "private": true,
+  "type": "commonjs",
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
