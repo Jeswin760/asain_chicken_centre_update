@@ -4,11 +4,13 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "development": {
+      "development": {
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
+      "environment": "preview",
+      "developmentClient": false,
       "distribution": "internal",
       "android": {
         "buildType": "apk"

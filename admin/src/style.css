@@ -692,9 +692,9 @@ tbody tr:last-child td {
   overflow: hidden;
 }
 .product-visual {
-  height: 133px;
-  min-height: 133px;
-  flex: 0 0 133px;
+  aspect-ratio: 16 / 10;
+  min-height: 0;
+  flex: 0 0 auto;
   background: linear-gradient(140deg,#f4f1e8,#ecefe5);
   display: grid;
   place-items: center;
@@ -705,7 +705,8 @@ tbody tr:last-child td {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  padding: 7px;
+  object-fit: contain;
 }
 .active-label,.inactive-label {
   position: absolute;
@@ -1065,11 +1066,6 @@ tbody tr:last-child td {
     grid-template-columns: 1fr 1fr;
     gap: 13px;
   }
-  .product-visual {
-    height: 100px;
-    min-height: 100px;
-    flex-basis: 100px;
-  }
   .product-info {
     padding: 12px;
   }
@@ -1114,11 +1110,6 @@ tbody tr:last-child td {
     grid-template-columns: 1fr;
     gap: 14px;
   }
-  .product-visual {
-    height: 160px;
-    min-height: 160px;
-    flex-basis: 160px;
-  }
   .product-info {
     padding: 14px;
   }
@@ -1139,11 +1130,6 @@ tbody tr:last-child td {
   }
   .product-grid {
     grid-template-columns: 1fr;
-  }
-  .product-visual {
-    height: 130px;
-    min-height: 130px;
-    flex-basis: 130px;
   }
   .search-box input {
     min-width: 120px;
